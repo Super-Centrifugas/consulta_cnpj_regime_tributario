@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consulta de Regime Tributário</title>
+  <style>
+    :root { --ink:#132238; --muted:#5d6a7d; --line:#dae2ec; --blue:#1463d9; --soft:#edf5ff; --ok:#087a58; --warn:#a75500; --bad:#bb2c3b; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; color:var(--ink); font:16px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:linear-gradient(135deg,#f7fbff 0%,#eef4fa 100%); }
+    main { width:min(720px, calc(100% - 32px)); margin:0 auto; padding:72px 0; }
+    .eyebrow { margin:0 0 12px; color:var(--blue); font-size:.79rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+    h1 { margin:0; font-size:clamp(2rem,5vw,3.1rem); letter-spacing:-.045em; line-height:1.05; }
+    .intro { max-width:60ch; margin:18px 0 32px; color:var(--muted); }
+    .card { padding:28px; background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 16px 45px rgba(28,52,81,.08); }
+    label { display:block; margin-bottom:8px; font-weight:700; }
+    .search { display:flex; gap:10px; }
+    input { min-width:0; flex:1; padding:14px 16px; color:var(--ink); font:inherit; border:1px solid #afbdcf; border-radius:10px; outline:none; }
+    input:focus { border-color:var(--blue); box-shadow:0 0 0 3px #cfe3ff; }
+    button { padding:14px 19px; color:#fff; font:inherit; font-weight:750; cursor:pointer; background:var(--blue); border:0; border-radius:10px; }
+    button:disabled { cursor:wait; opacity:.68; }
+    .hint { margin:10px 0 0; color:var(--muted); font-size:.86rem; }
+    #message { min-height:1.55em; margin:16px 0 0; color:var(--bad); font-weight:600; }
+    #result { margin-top:24px; padding:23px; border:1px solid #bcd8fd; border-radius:14px; background:var(--soft); }
+    [hidden] { display:none !important; }
+    .result-label { margin:0; color:var(--muted); font-size:.8rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+    .regime { margin:4px 0 12px; font-size:1.65rem; font-weight:800; letter-spacing:-.025em; }
+    .details { margin:0; color:#39495e; }
+    .details strong { color:var(--ink); }
+    .tag { display:inline-block; margin-top:16px; padding:5px 10px; color:var(--ok); font-size:.82rem; font-weight:800; background:#e4f7f0; border-radius:99px; }
+    .note { margin:26px 0 0; padding:16px 18px; color:#4a596d; font-size:.9rem; background:#fff; border-left:4px solid #8ab9fa; border-radius:0 10px 10px 0; }
+    code { padding:1px 4px; background:#e7edf4; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Consulta empresarial</p>
+    <h1>Regime tributário por CNPJ</h1>
+    <p class="intro">Informe um CNPJ para consultar o regime tributário vigente da empresa.</p>
+
+    <section class="card" aria-label="Consultar CNPJ">
+      <label for="cnpj">CNPJ</label>
+      <div class="search">
+        <input id="cnpj" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="00.000.000/0000-00" aria-describedby="hint">
+        <button id="searchButton" type="button">Consultar</button>
+      </div>
+      <p id="hint" class="hint">Digite os 14 números do CNPJ.</p>
+      <p id="message" role="alert" aria-live="polite"></p>
+
+      <section id="result" hidden aria-live="polite">
+        <p class="result-label">Regime tributário</p>
+        <p id="regime" class="regime"></p>
+        <p id="company" class="details"></p>
+        <span id="source" class="tag"></span>
+      </section>
+    </section>
+
+    <p class="note"><strong>Fonte da consulta:</strong> dados cadastrais públicos via BrasilAPI/Receita Federal. MEI e Simples têm prioridade; para Lucro Real ou Presumido, é usada a escrituração mais recente disponível.</p>
+  </main>
+
+  <script>
+    const input = document.querySelector('#cnpj');
+    const button = document.querySelector('#searchButton');
+    const message = document.querySelector('#message');
+    const result = document.querySelector('#result');
+
+    function onlyDigits(value) { return value.replace(/\D/g, ''); }
+    function formatCnpj(value) {
+      const d = onlyDigits(value).slice(0, 14);
+      return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2}\.\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+    }
+    function validCnpj(cnpj) {
+      if (!/^\d{14}$/.test(cnpj) || /^(\d)\1{13}$/.test(cnpj)) return false;
+      const check = (base, weights) => {
+        const total = weights.reduce((sum, weight, index) => sum + Number(base[index]) * weight, 0);
+        const digit = total % 11 < 2 ? 0 : 11 - (total % 11);
+        return digit;
+      };
+      const first = check(cnpj.slice(0, 12), [5,4,3,2,9,8,7,6,5,4,3,2]);
+      const second = check(cnpj.slice(0, 12) + first, [6,5,4,3,2,9,8,7,6,5,4,3,2]);
+      return Number(cnpj[12]) === first && Number(cnpj[13]) === second;
+    }
+    input.addEventListener('input', () => { input.value = formatCnpj(input.value); });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') search(); });
+    button.addEventListener('click', search);
+
+    async function search() {
+      const cnpj = onlyDigits(input.value);
+      message.textContent = '';
+      result.hidden = true;
+      if (!validCnpj(cnpj)) {
+        message.textContent = 'Informe um CNPJ válido.';
+        input.focus();
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Consultando…';
+      try {
+        const response = await fetch(`/api/cnpj/${cnpj}`, { headers: { Accept: 'application/json' } });
+        if (response.status === 404) throw new Error('CNPJ não encontrado.');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.erro || 'Não foi possível consultar agora. Tente novamente.');
+        document.querySelector('#regime').textContent = data.regimeTributario;
+        const name = data.razaoSocial;
+        document.querySelector('#company').innerHTML = name ? `<strong>${escapeHtml(name)}</strong><br>CNPJ: ${formatCnpj(cnpj)}` : `CNPJ: ${formatCnpj(cnpj)}`;
+        document.querySelector('#source').textContent = data.fonte;
+        result.hidden = false;
+      } catch (error) {
+        message.textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Consultar';
+      }
+    }
+    function escapeHtml(value) { const el = document.createElement('span'); el.textContent = value; return el.innerHTML; }
+  </script>
+</body>
+</html>

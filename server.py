@@ -101,5 +101,5 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8011"))
-    print(f"Consulta disponível em http://127.0.0.1:{port}")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    print(f"Consulta disponível na porta {port}")
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

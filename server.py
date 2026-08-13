@@ -16,6 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
+STATIC_DIRECTORY = ROOT / "outputs" if (ROOT / "outputs").exists() else ROOT
 DATABASE = ROOT / "data" / "regimes.db"
 CNPJ_API = "https://brasilapi.com.br/api/cnpj/v1/{}"
 
@@ -76,7 +77,7 @@ def response_for(cnpj: str) -> dict:
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(ROOT / "outputs"), **kwargs)
+        super().__init__(*args, directory=str(STATIC_DIRECTORY), **kwargs)
 
     def do_GET(self):
         match = re.fullmatch(r"/api/cnpj/(\d{14})", self.path)
